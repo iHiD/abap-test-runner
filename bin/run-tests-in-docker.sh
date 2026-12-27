@@ -12,6 +12,9 @@
 # Example:
 # ./bin/run-tests-in-docker.sh
 
+# Stop executing when a command returns a non-zero return code
+set -e
+
 # Build the Docker image
 docker build --rm -t exercism/test-runner .
 
@@ -25,4 +28,16 @@ docker run \
     --mount type=tmpfs,dst=/tmp \
     --workdir /opt/test-runner \
     --entrypoint /opt/test-runner/bin/run-tests.sh \
+    exercism/test-runner
+
+# Test the scripts that build and run a program
+docker run \
+    --rm \
+    --network none \
+    --read-only \
+    --mount type=bind,source="${PWD}/bin/run-program-tests.sh",destination=/opt/test-runner/bin/run-program-tests.sh \
+    --mount type=bind,src="${PWD}/program-tests",dst=/opt/test-runner/program-tests,readonly \
+    --mount type=tmpfs,dst=/tmp \
+    --workdir /opt/test-runner \
+    --entrypoint /opt/test-runner/bin/run-program-tests.sh \
     exercism/test-runner
