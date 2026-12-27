@@ -64,6 +64,8 @@ The program's output and exit code are its own.
 `out->write( )` prints a line, and so does `WRITE`.
 If the program stops with an error, the error output has the stack, with the ABAP line of each frame that is in the program.
 
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
 ## Update open-abap-core
