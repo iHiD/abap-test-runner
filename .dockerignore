@@ -3,6 +3,9 @@
 
 # Include application files
 !bin/run.sh
+!bin/build-program.sh
+!bin/run-program.sh
+!bin/run-program.mjs
 !extra/
 !src/
 !test/
