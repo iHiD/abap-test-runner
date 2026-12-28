@@ -63,6 +63,12 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
+    # The caller stops once it has read everything the program sent, unless the program never opened the pipes.
+    tries=0
+    while kill -0 "${caller}" 2> /dev/null && [ "${tries}" -lt 20 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
     kill "${caller}" 2> /dev/null
     wait "${caller}" 2> /dev/null
     received=$(tr '\n' ' ' < "${work_dir}/received")
