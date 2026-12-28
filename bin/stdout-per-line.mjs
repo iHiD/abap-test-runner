@@ -6,7 +6,12 @@ import {send, studentLine} from "./worlds.mjs";
 class LineConsole {
   empty = true;
 
+  constructor(beforePrint) {
+    this.beforePrint = beforePrint;
+  }
+
   add(text) {
+    this.beforePrint?.();
     process.stdout.write(text);
     send("@stdout_written", studentLine(), text);
     this.empty = false;
@@ -29,6 +34,7 @@ class LineConsole {
 }
 
 // Call this once init.mjs has loaded the runtime.
-export function sendPrintsWithLines() {
-  abap.console = abap.context.console = new LineConsole();
+// beforePrint, if given, runs before each print is sent, such as to send the changes a line made before it printed.
+export function sendPrintsWithLines(beforePrint) {
+  abap.console = abap.context.console = new LineConsole(beforePrint);
 }
