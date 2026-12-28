@@ -64,7 +64,15 @@ The program's output and exit code are its own.
 `out->write( )` prints a line, and so does `WRITE`.
 If the program stops with an error, the error output has the stack, with the ABAP line of each frame that is in the program.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+### Stdout per line
+
+`bin/stdout-per-line.mjs` replaces the runtime's console, which `WRITE` and `out->write( )` both print through.
+It sends each print as `@stdout_written` with the line of `zcl_main.clas.abap` that printed it, which it finds in the JavaScript stack through the source maps.
+Every ABAP method is async and every call is awaited, so the stack names the right line even after a call has returned into it.
+`WRITE /` sends its new line as a print of its own.
+Every print still reaches stdout, and the engine cuts the text it has received from stdout.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

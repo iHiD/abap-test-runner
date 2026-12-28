@@ -6,6 +6,8 @@
 !bin/build-program.sh
 !bin/run-program.sh
 !bin/run-program.mjs
+!bin/stdout-per-line.mjs
+!bin/worlds.mjs
 !extra/
 !src/
 !test/
