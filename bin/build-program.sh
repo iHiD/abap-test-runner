@@ -19,7 +19,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
 fi
 
 runner_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -57,7 +57,8 @@ if ! abaplint --fix > _abaplint.txt 2>&1; then
     exit 1
 fi
 
-if ! abap_transpile > _transpile.txt 2>&1; then
+# The transpiler adds a line hook before each statement of zcl_main, so bin/run-program.mjs can report each line.
+if ! node "${runner_dir}/bin/transpile-traced.cjs" zcl_main.clas.abap > _transpile.txt 2>&1; then
     sed '/at Transpiler.validate/,$d' _transpile.txt >&2
     exit 1
 fi

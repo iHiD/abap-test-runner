@@ -64,7 +64,21 @@ The program's output and exit code are its own.
 `out->write( )` prints a line, and so does `WRITE`.
 If the program stops with an error, the error output has the stack, with the ABAP line of each frame that is in the program.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test` and `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+### Executed lines
+
+`bin/build-program.sh` transpiles the program with `bin/transpile-traced.cjs`, which loads the transpiler CLI with a call to `__worldsLine` before each statement of `zcl_main.clas.abap`.
+The transpiler has no option for this, so the script adds two lines to a copy of the CLI's bundle in memory.
+If a new version of `@abaplint/transpiler-cli` moves the code they go beside, the build fails and names the script.
+
+`bin/line-tracer.mjs` defines `__worldsLine`.
+Before each line of `zcl_main` runs, it sends `@line_started` with the line, and `@variable_changed` with the previous line, a name and a value for each variable that line changed.
+A method's parameters are sent on its first line, with any of the class's attributes that have changed.
+Several statements on one line are one run of the line.
+An `IF`, `ELSEIF`, `WHEN` or `WHILE` line is sent each time its condition is tested, and a `DO` or `LOOP` line before the loop and on each pass after the first.
+Values are text: a number as `3`, a string or character field as `"abc"`, a table as `["a", "b"]`, a structure as `{name: "Bob"}` and an object as `<zcl_robot>`.
+After 10,000 lines the tracer sends `@lines_stopped` and the program carries on untraced.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 
