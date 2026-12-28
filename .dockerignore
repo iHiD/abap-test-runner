@@ -6,6 +6,9 @@
 !bin/build-program.sh
 !bin/run-program.sh
 !bin/run-program.mjs
+!bin/build-errors.mjs
+!bin/program-error.mjs
+!bin/worlds.mjs
 !extra/
 !src/
 !test/

@@ -3,6 +3,7 @@ import fs from "fs";
 import {SourceMap} from "module";
 import path from "path";
 import {pathToFileURL} from "url";
+import {sendRuntimeError} from "./program-error.mjs";
 
 const compiled = process.argv[2];
 
@@ -52,6 +53,7 @@ try {
   await (await new main().constructor_()).if_oo_adt_classrun$main({out});
   process.exit(0);
 } catch (error) {
+  await sendRuntimeError(error);
   console.error(withAbapLines(error));
   process.exit(1);
 }
