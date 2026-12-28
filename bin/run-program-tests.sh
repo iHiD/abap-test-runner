@@ -39,8 +39,12 @@ run_program() {
     (
         exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
         moves=0
-        while IFS="$(printf '\t')" read -r name line <&3; do
-            echo "${name}:${line}" >> "${work_dir}/received"
+        while IFS="$(printf '\t')" read -r name line rest <&3; do
+            # A variable's name and value are recorded too, as @variable_changed:12:total\t2.
+            case "${name}" in
+                @variable_changed) echo "${name}:${line}:${rest}" >> "${work_dir}/received" ;;
+                *) echo "${name}:${line}${rest:+$(printf '\t')${rest}}" >> "${work_dir}/received" ;;
+            esac
             case "${name}" in @*) continue ;; esac
             case "${name}" in
                 can_move)
@@ -72,7 +76,8 @@ check() {
     fi
 }
 
-expected_calls="$(printf '@launched:tests.results_per_test\tprograms.stdout') program_started:0 can_move:17 move:18 can_move:17 move:18 can_move:17 turn_left:12 "
+launched="$(printf '@launched:tests.results_per_test\tprograms.stdout\tprograms.executed_lines')"
+expected_calls="${launched} program_started:0 @line_started:10 @line_started:11 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:12 turn_left:12 "
 
 echo "maze: one build, then three runs of it"
 build_program program-tests/maze
@@ -82,7 +87,7 @@ check "maze: build output" "$(cat "${work_dir}/build-output")" ""
 rm "${work_dir}"/program/*.abap
 
 run_program 'ok'
-check "maze, ok: calls" "${received}" "${expected_calls}"
+check "maze, ok: calls" "${received}" "${expected_calls}@line_started:13 "
 check "maze, ok: output" "${output}" "Starting Finished "
 check "maze, ok: exit code" "${program_exit_code}" 0
 
@@ -95,6 +100,18 @@ run_program 'error\tYou walked into a wall'
 check "maze, error: calls" "${received}" "${expected_calls}"
 check "maze, error: output" "${output}" "Starting "
 check "maze, error: exit code" "${program_exit_code}" 1
+
+echo "lines: each line that runs, and each variable it changes"
+build_program program-tests/lines
+check "lines: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+tab="$(printf '\t')"
+check "lines: calls" "${received}" "${launched} program_started:0 @line_started:12 \
+@line_started:22 @variable_changed:22:steps${tab}3 @line_started:23 can_move:23 @line_started:24 move:24 @line_started:25 @variable_changed:25:moved${tab}1 \
+@line_started:22 @line_started:23 can_move:23 @line_started:24 move:24 @line_started:25 @variable_changed:25:moved${tab}2 \
+@line_started:22 @line_started:23 can_move:23 \
+@variable_changed:12:total${tab}2 @line_started:13 @line_started:15 @line_started:16 turn_left:16 @line_started:17 @variable_changed:17:turns${tab}1 "
+check "lines: exit code" "${program_exit_code}" 0
 
 echo "does-not-compile: the build fails and names the line"
 build_program program-tests/does-not-compile

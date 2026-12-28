@@ -3,6 +3,7 @@ import fs from "fs";
 import {SourceMap} from "module";
 import path from "path";
 import {pathToFileURL} from "url";
+import * as lineTracer from "./line-tracer.mjs";
 
 const compiled = process.argv[2];
 
@@ -50,8 +51,10 @@ try {
     throw new Error("The program has no class called zcl_main.");
   }
   await (await new main().constructor_()).if_oo_adt_classrun$main({out});
+  lineTracer.flush();
   process.exit(0);
 } catch (error) {
+  lineTracer.flush();
   console.error(withAbapLines(error));
   process.exit(1);
 }
