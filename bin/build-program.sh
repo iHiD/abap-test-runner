@@ -19,7 +19,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
 
 runner_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,13 +52,16 @@ cat > abap_transpile.json <<JSON
 }
 JSON
 
-if ! abaplint --fix > _abaplint.txt 2>&1; then
+# abaplint writes the same errors to _abaplint.json, with where each one starts and ends.
+if ! abaplint --fix --outformat json --outfile _abaplint.json > _abaplint.txt 2>&1; then
     grep -e '^[^ ]*\[[0-9]*, [0-9]*\] - ' -e '^abaplint: ' _abaplint.txt | sed 's/, [0-9]* file(s) analyzed$//' >&2
+    node "${runner_dir}/bin/build-errors.mjs" abaplint _abaplint.json _abaplint.txt
     exit 1
 fi
 
 if ! abap_transpile > _transpile.txt 2>&1; then
     sed '/at Transpiler.validate/,$d' _transpile.txt >&2
+    node "${runner_dir}/bin/build-errors.mjs" transpiler _transpile.txt
     exit 1
 fi
 
