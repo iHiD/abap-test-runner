@@ -40,7 +40,7 @@ run_program() {
         exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
         moves=0
         while IFS="$(printf '\t')" read -r name line <&3; do
-            echo "${name}:${line}" >> "${work_dir}/received"
+            printf '%s:%s\n' "${name}" "${line}" >> "${work_dir}/received"
             case "${name}" in @*) continue ;; esac
             case "${name}" in
                 can_move)
@@ -59,6 +59,12 @@ run_program() {
 
     wait "${program}"
     program_exit_code=$?
+    # The caller stops once it has read everything the program sent, unless the program never opened the pipes.
+    tries=0
+    while kill -0 "${caller}" 2> /dev/null && [ "${tries}" -lt 20 ]; do
+        sleep 0.1
+        tries=$((tries + 1))
+    done
     kill "${caller}" 2> /dev/null
     wait "${caller}" 2> /dev/null
     received=$(tr '\n' ' ' < "${work_dir}/received")
@@ -72,7 +78,8 @@ check() {
     fi
 }
 
-expected_calls="$(printf '@launched:tests.results_per_test\tprograms.stdout') program_started:0 can_move:17 move:18 can_move:17 move:18 can_move:17 turn_left:12 "
+# Each print arrives with its line, and its new line escaped as \n.
+expected_calls="$(printf '@launched:tests.results_per_test\tprograms.stdout\tprograms.stdout_per_line') program_started:0 $(printf '@stdout_written:10\tStarting\\n') can_move:17 move:18 can_move:17 move:18 can_move:17 turn_left:12 "
 
 echo "maze: one build, then three runs of it"
 build_program program-tests/maze
@@ -82,7 +89,7 @@ check "maze: build output" "$(cat "${work_dir}/build-output")" ""
 rm "${work_dir}"/program/*.abap
 
 run_program 'ok'
-check "maze, ok: calls" "${received}" "${expected_calls}"
+check "maze, ok: calls" "${received}" "${expected_calls}$(printf '@stdout_written:13\tFinished\\n') "
 check "maze, ok: output" "${output}" "Starting Finished "
 check "maze, ok: exit code" "${program_exit_code}" 0
 

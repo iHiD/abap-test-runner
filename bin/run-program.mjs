@@ -3,6 +3,7 @@ import fs from "fs";
 import {SourceMap} from "module";
 import path from "path";
 import {pathToFileURL} from "url";
+import {sendPrintsWithLines} from "./stdout-per-line.mjs";
 
 const compiled = process.argv[2];
 
@@ -45,6 +46,7 @@ function withAbapLines(error) {
 try {
   // init.mjs loads every transpiled file, so the classes are in abap.Classes.
   await import(pathToFileURL(path.join(compiled, "init.mjs")).href);
+  sendPrintsWithLines();
   const main = abap.Classes["ZCL_MAIN"];
   if (main === undefined) {
     throw new Error("The program has no class called zcl_main.");
