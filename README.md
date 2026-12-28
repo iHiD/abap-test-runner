@@ -75,6 +75,7 @@ If a new version of `@abaplint/transpiler-cli` moves the code they go beside, th
 `bin/line-tracer.mjs` defines `__worldsLine`.
 Before each line of `zcl_main` runs, it sends `@line_started` with the line, and `@variable_changed` with the previous line, a name and a value for each variable that line changed.
 A method's parameters are sent on its first line, with any of the class's attributes that have changed.
+Several statements on one line are one run of the line.
 An `IF`, `ELSEIF`, `WHEN` or `WHILE` line is sent each time its condition is tested, and a `DO` or `LOOP` line before the loop and on each pass after the first.
 Values are text: a number as `3`, a string or character field as `"abc"`, a table as `["a", "b"]`, a structure as `{name: "Bob"}` and an object as `<zcl_robot>`.
 After 10,000 lines the tracer sends `@lines_stopped` and the program carries on untraced.

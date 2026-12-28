@@ -76,7 +76,8 @@ globalThis.__worldsInstrument = (chunk, node, traversal, Traversal) => {
   }
 
   const row = node.getStart().getRow();
-  const hook = `await __worldsLine(${row}, __wf, ${getter(node, traversal, Traversal)}, this)`;
+  const column = node.getStart().getCol();
+  const hook = `await __worldsLine(${row}, __wf, ${getter(node, traversal, Traversal)}, this, ${column})`;
   if (kind === "When") {
     chunk.raw = `(${hook}) || ${chunk.raw}`;
     return;

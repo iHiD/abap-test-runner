@@ -122,8 +122,8 @@ export function flushInnermost() {
 }
 
 // Called before each statement of zcl_main, with the statement's line, the token for this run of its method,
-// a function that reads the method's variables, and "this" in the method.
-globalThis.__worldsLine = (line, token, read, self) => {
+// a function that reads the method's variables, "this" in the method, and the statement's column.
+globalThis.__worldsLine = (line, token, read, self, column) => {
   if (lines > LIMIT) {
     return;
   }
@@ -139,7 +139,7 @@ globalThis.__worldsLine = (line, token, read, self) => {
     if (running.length > 0) {
       sendChanges(running[running.length - 1], false);
     }
-    const frame = {token, line, read, self, values: new Map()};
+    const frame = {token, line, column, read, self, values: new Map()};
     running.push(frame);
     send("@line_started", line);
     // Its parameters, and any attributes not seen before, are reported on its first line.
@@ -154,6 +154,11 @@ globalThis.__worldsLine = (line, token, read, self) => {
   const frame = running[index];
   frame.read = read;
   sendChanges(frame, false);
+  // In "zcl_maze=>turn_left( ). turns = turns + 1." the second statement continues the line's run.
+  const continues = line === frame.line && column > frame.column;
   frame.line = line;
-  send("@line_started", line);
+  frame.column = column;
+  if (!continues) {
+    send("@line_started", line);
+  }
 };
