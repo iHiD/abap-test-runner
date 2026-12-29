@@ -4,6 +4,8 @@ import {SourceMap} from "module";
 import path from "path";
 import {pathToFileURL} from "url";
 import * as lineTracer from "./line-tracer.mjs";
+import {sendRuntimeError} from "./program-error.mjs";
+import {sendPrintsWithLines} from "./stdout-per-line.mjs";
 
 const compiled = process.argv[2];
 
@@ -46,6 +48,7 @@ function withAbapLines(error) {
 try {
   // init.mjs loads every transpiled file, so the classes are in abap.Classes.
   await import(pathToFileURL(path.join(compiled, "init.mjs")).href);
+  sendPrintsWithLines(lineTracer.flushInnermost);
   const main = abap.Classes["ZCL_MAIN"];
   if (main === undefined) {
     throw new Error("The program has no class called zcl_main.");
@@ -55,6 +58,7 @@ try {
   process.exit(0);
 } catch (error) {
   lineTracer.flush();
+  await sendRuntimeError(error);
   console.error(withAbapLines(error));
   process.exit(1);
 }

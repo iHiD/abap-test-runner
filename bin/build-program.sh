@@ -19,7 +19,7 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\n' > "${INTEROP_CALLS}"
+    printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line\n' > "${INTEROP_CALLS}"
 fi
 
 runner_dir=$(cd "$(dirname "$0")/.." && pwd)
@@ -52,14 +52,17 @@ cat > abap_transpile.json <<JSON
 }
 JSON
 
-if ! abaplint --fix > _abaplint.txt 2>&1; then
+# abaplint writes the same errors to _abaplint.json, with where each one starts and ends.
+if ! abaplint --fix --outformat json --outfile _abaplint.json > _abaplint.txt 2>&1; then
     grep -e '^[^ ]*\[[0-9]*, [0-9]*\] - ' -e '^abaplint: ' _abaplint.txt | sed 's/, [0-9]* file(s) analyzed$//' >&2
+    node "${runner_dir}/bin/build-errors.mjs" abaplint _abaplint.json _abaplint.txt
     exit 1
 fi
 
 # The transpiler adds a line hook before each statement of zcl_main, so bin/run-program.mjs can report each line.
 if ! node "${runner_dir}/bin/transpile-traced.cjs" zcl_main.clas.abap > _transpile.txt 2>&1; then
     sed '/at Transpiler.validate/,$d' _transpile.txt >&2
+    node "${runner_dir}/bin/build-errors.mjs" transpiler _transpile.txt
     exit 1
 fi
 

@@ -64,7 +64,7 @@ The program's output and exit code are its own.
 `out->write( )` prints a line, and so does `WRITE`.
 If the program stops with an error, the error output has the stack, with the ABAP line of each frame that is in the program.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
 
 ### Executed lines
 
@@ -79,6 +79,24 @@ Several statements on one line are one run of the line.
 An `IF`, `ELSEIF`, `WHEN` or `WHILE` line is sent each time its condition is tested, and a `DO` or `LOOP` line before the loop and on each pass after the first.
 Values are text: a number as `3`, a string or character field as `"abc"`, a table as `["a", "b"]`, a structure as `{name: "Bob"}` and an object as `<zcl_robot>`.
 After 10,000 lines the tracer sends `@lines_stopped` and the program carries on untraced.
+
+### Structured errors
+
+If the program doesn't build, `bin/build-errors.mjs` sends one `@error_raised` on the calls pipe for each error.
+abaplint's errors come from the JSON report it writes with `--outformat json`.
+Each has the kind `syntax` for a parser error and `compile` for the rest, abaplint's rule as the type (such as `check_syntax`), the line, and `file`, `start_column`, `end_line`, `end_column` and `raw`.
+The line is empty for an error in another file.
+If the transpiler can't turn a statement into JavaScript, the error has the kind `compile` and the transpiler's message, with the line if exactly one line of `zcl_main.clas.abap` holds the statement.
+
+If the program stops with an error, `bin/program-error.mjs` sends `@error_raised` with the kind `runtime`, the exception's class as the type (such as `cx_sy_zerodivide`) and its text, then one `@error_frame_added` for each place in `zcl_main.clas.abap` that was running, innermost first.
+
+### Stdout per line
+
+`bin/stdout-per-line.mjs` replaces the runtime's console, which `WRITE` and `out->write( )` both print through.
+It sends each print as `@stdout_written` with the line of `zcl_main.clas.abap` that printed it, which it finds in the JavaScript stack through the source maps.
+Every ABAP method is async and every call is awaited, so the stack names the right line even after a call has returned into it.
+`WRITE /` sends its new line as a print of its own.
+Every print still reaches stdout, and the engine cuts the text it has received from stdout.
 
 `./bin/run-tests-in-docker.sh` also runs `bin/run-program-tests.sh`, which builds and runs the programs in `program-tests/` with a stand-in for the caller.
 

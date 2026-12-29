@@ -19,7 +19,7 @@ work_dir=$(mktemp -d)
 build_program() {
     rm -rf "${work_dir}/program"
     cp -r "$1" "${work_dir}/program"
-    bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
+    INTEROP_CALLS="${work_dir}/build-calls" bin/build-program.sh "${work_dir}/program" > "${work_dir}/build-output" 2>&1
     build_exit_code=$?
 }
 
@@ -39,11 +39,13 @@ run_program() {
     (
         exec 3< "${work_dir}/calls" 4> "${work_dir}/replies"
         moves=0
-        while IFS="$(printf '\t')" read -r name line rest <&3; do
+        while IFS= read -r event <&3; do
+            name=$(printf '%s' "${event}" | cut -f 1)
+            line=$(printf '%s' "${event}" | cut -s -f 2-)
             # A variable's name and value are recorded too, as @variable_changed:12:total\t2.
             case "${name}" in
-                @variable_changed) echo "${name}:${line}:${rest}" >> "${work_dir}/received" ;;
-                *) echo "${name}:${line}${rest:+$(printf '\t')${rest}}" >> "${work_dir}/received" ;;
+                @variable_changed) printf '%s:%s:%s\n' "${name}" "$(printf '%s' "${event}" | cut -f 2)" "$(printf '%s' "${event}" | cut -f 3-)" >> "${work_dir}/received" ;;
+                *) printf '%s:%s\n' "${name}" "${line}" >> "${work_dir}/received" ;;
             esac
             case "${name}" in @*) continue ;; esac
             case "${name}" in
@@ -82,8 +84,9 @@ check() {
     fi
 }
 
-launched="$(printf '@launched:tests.results_per_test\tprograms.stdout\tprograms.executed_lines')"
-expected_calls="${launched} program_started:0 @line_started:10 @line_started:11 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:12 turn_left:12 "
+launched="$(printf '@launched:tests.results_per_test\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line')"
+# Each print arrives with its line, and its new line escaped as \n.
+expected_calls="${launched} program_started:0 @line_started:10 $(printf '@stdout_written:10\tStarting\\n') @line_started:11 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:18 move:18 @line_started:17 can_move:17 @line_started:12 turn_left:12 "
 
 echo "maze: one build, then three runs of it"
 build_program program-tests/maze
@@ -93,7 +96,7 @@ check "maze: build output" "$(cat "${work_dir}/build-output")" ""
 rm "${work_dir}"/program/*.abap
 
 run_program 'ok'
-check "maze, ok: calls" "${received}" "${expected_calls}@line_started:13 "
+check "maze, ok: calls" "${received}" "${expected_calls}@line_started:13 $(printf '@stdout_written:13\tFinished\\n') "
 check "maze, ok: output" "${output}" "Starting Finished "
 check "maze, ok: exit code" "${program_exit_code}" 0
 
@@ -128,10 +131,24 @@ if ! grep -q '^zcl_main.clas.abap\[9, ' "${work_dir}/build-output"; then
     exit_code=1
 fi
 
+tab="$(printf '\t')"
+check "does-not-compile: build events" "$(cat "${work_dir}/build-calls")" "$(printf '@launched\ttests.results_per_test\tprograms.stdout\tprograms.executed_lines\tprograms.structured_errors\tprograms.stdout_per_line')
+@error_raised${tab}compile${tab}9${tab}check_syntax${tab}\"steps\" not found, Target${tab}file${tab}zcl_main.clas.abap${tab}start_column${tab}5${tab}end_line${tab}9${tab}end_column${tab}10${tab}raw${tab}zcl_main.clas.abap[9, 5] - \"steps\" not found, Target (check_syntax)"
+
 echo "does-not-compile: a run of a program that was never built"
 run_program 'ok'
 check "does-not-compile: run exit code" "${program_exit_code}" 1
 check "does-not-compile: calls" "${received}" ""
+
+echo "runtime-error: the error, with each place in zcl_main that was running"
+build_program program-tests/runtime-error
+check "runtime-error: build exit code" "${build_exit_code}" 0
+run_program 'ok'
+check "runtime-error: run exit code" "${program_exit_code}" 1
+check "runtime-error: calls" "${received}" "${launched} program_started:0 @line_started:10 @line_started:14 @variable_changed:14:total${tab}6 \
+@error_raised:runtime${tab}14${tab}cx_sy_zerodivide${tab}Division by zero. \
+@error_frame_added:14${tab}zcl_main.clas.abap${tab}share \
+@error_frame_added:10${tab}zcl_main.clas.abap${tab}if_oo_adt_classrun~main "
 
 if [ ${exit_code} -eq 0 ]; then
     echo "run-program tests passed"

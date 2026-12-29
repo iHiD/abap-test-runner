@@ -8,6 +8,9 @@
 !bin/run-program.mjs
 !bin/transpile-traced.cjs
 !bin/line-tracer.mjs
+!bin/build-errors.mjs
+!bin/program-error.mjs
+!bin/stdout-per-line.mjs
 !bin/worlds.mjs
 !extra/
 !src/
